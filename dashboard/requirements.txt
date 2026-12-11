@@ -1,0 +1,4 @@
+flask>=2.3
+waitress>=2.1
+pywinrm>=0.5
+openpyxl>=3.1

@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AD — мониторинг и аналитика</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="top">
+  <div class="top-row">
+    <div>
+      <h1>Active Directory — мониторинг и аналитика</h1>
+      <div class="source">
+        {% if demo %}
+          <span class="badge badge-demo"><i class="dot"></i>ДЕМО-РЕЖИМ</span>
+          <span class="muted">Синтетические события · без подключения к AD</span>
+        {% else %}
+          <span class="badge badge-live"><i class="dot"></i>СБОР С DC</span>
+          <span class="muted" id="last-update">—</span>
+        {% endif %}
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="btn" id="btn-refresh" title="Запросить новые события">⟳ Обновить</button>
+      <a class="btn" id="btn-export" href="#" title="Выгрузить отфильтрованные события">⇩ Excel</a>
+      <button class="btn" id="btn-about" title="Версия и разработчик">ⓘ О программе</button>
+    </div>
+  </div>
+  <div class="dc-chips" id="dc-chips"></div>
+  <nav class="tabs" id="tabs">
+    <button data-tab="overview" class="active">Обзор</button>
+    <button data-tab="it">ИТ: пользователи</button>
+    <button data-tab="sec">ИБ: безопасность</button>
+    <button data-tab="investigate">Расследование</button>
+    <button data-tab="infra">Инфраструктура</button>
+  </nav>
+</header>
+
+<main>
+  <section class="card filters" id="filters">
+    <label>Период
+      <select id="f-period">
+        <option value="24h">24 часа</option>
+        <option value="7d" selected>7 дней</option>
+        <option value="30d">30 дней</option>
+        <option value="90d">90 дней</option>
+      </select>
+    </label>
+    <label>Тип события
+      <select id="f-type">
+        <option value="">Все события</option>
+        <option value="attention">Требуют внимания</option>
+        <optgroup label="Категории">
+          {% for key, label in categories.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+        </optgroup>
+        <optgroup label="Event ID">
+          {% for id, title in catalog|dictsort %}<option value="{{ id }}">{{ id }} — {{ title }}</option>{% endfor %}
+        </optgroup>
+      </select>
+    </label>
+    <label>Контроллер
+      <select id="f-dc"><option value="">Все DC</option></select>
+    </label>
+    <label class="wide">Поиск по журналу
+      <input id="f-q" type="search" placeholder="Логин, ПК, IP, Event ID" autocomplete="off">
+    </label>
+    <div class="active-filters" id="active-filters"></div>
+  </section>
+
+  <!-- ОБЗОР -->
+  <div class="tab" data-tab="overview">
+    <section class="kpis" id="kpis"></section>
+    <div class="grid-2">
+      <section class="card">
+        <h2>Активность событий</h2>
+        <p class="sub" id="activity-sub">Количество событий по интервалам</p>
+        <div class="bars" id="activity"></div>
+        <p class="hint">Нажмите на столбец, чтобы отфильтровать журнал. <span class="legend"><i class="sw sw-att"></i>требуют внимания</span></p>
+      </section>
+      <section class="card">
+        <h2>Структура событий</h2>
+        <p class="sub">Распределение за период</p>
+        <div id="structure"></div>
+      </section>
+    </div>
+    <section class="card">
+      <h2>Подозрительная активность</h2>
+      <p class="sub">Автоматически найдено за период</p>
+      <div class="findings" data-findings></div>
+    </section>
+    <section class="card" data-log>
+      <div class="card-head">
+        <div><h2>Журнал событий</h2><p class="sub">Выберите запись для подробного просмотра</p></div>
+        <span class="count" data-log-count></span>
+      </div>
+      <div class="log" data-log-body></div>
+      <div class="log-foot"><span data-log-shown></span><button class="btn small" data-log-more>Показать ещё</button></div>
+    </section>
+  </div>
+
+  <!-- ИТ -->
+  <div class="tab" data-tab="it" hidden>
+    <section class="kpis" id="kpis-it"></section>
+    <div class="grid-2">
+      <section class="card">
+        <h2>Чаще всего ошибаются при входе</h2>
+        <p class="sub">Нажмите на пользователя, чтобы открыть расследование</p>
+        <div id="top-failures"></div>
+      </section>
+      <section class="card">
+        <h2>Источники ошибок входа</h2>
+        <p class="sub">IP-адреса и компьютеры</p>
+        <div id="top-sources"></div>
+      </section>
+    </div>
+    <section class="card" data-log data-preset="access">
+      <div class="card-head">
+        <div><h2>Блокировки и ошибки входа</h2><p class="sub">События 4740 и 4625</p></div>
+        <span class="count" data-log-count></span>
+      </div>
+      <div class="log" data-log-body></div>
+      <div class="log-foot"><span data-log-shown></span><button class="btn small" data-log-more>Показать ещё</button></div>
+    </section>
+    <section class="card" data-log data-preset="changes">
+      <div class="card-head">
+        <div><h2>Изменения учётных записей</h2><p class="sub">Создание, удаление, сброс паролей, группы, атрибуты</p></div>
+        <span class="count" data-log-count></span>
+      </div>
+      <div class="log" data-log-body></div>
+      <div class="log-foot"><span data-log-shown></span><button class="btn small" data-log-more>Показать ещё</button></div>
+    </section>
+  </div>
+
+  <!-- ИБ -->
+  <div class="tab" data-tab="sec" hidden>
+    <section class="card">
+      <h2>Инциденты и подозрительная активность</h2>
+      <p class="sub">Подбор паролей, перебор учёток, привилегированные группы, очистка журнала</p>
+      <div class="findings" data-findings></div>
+    </section>
+    <div class="grid-2">
+      <section class="card">
+        <h2>Активность администраторов</h2>
+        <p class="sub">Кто чаще всего вносил изменения в AD</p>
+        <div id="top-admins"></div>
+      </section>
+      <section class="card">
+        <h2>Источники ошибок входа</h2>
+        <p class="sub">Внешние и необычные адреса — повод для проверки</p>
+        <div id="top-sources-sec"></div>
+      </section>
+    </div>
+    <section class="card" data-log data-preset="attention">
+      <div class="card-head">
+        <div><h2>События высокого и критического уровня</h2><p class="sub">Требуют внимания</p></div>
+        <span class="count" data-log-count></span>
+      </div>
+      <div class="log" data-log-body></div>
+      <div class="log-foot"><span data-log-shown></span><button class="btn small" data-log-more>Показать ещё</button></div>
+    </section>
+    <section class="card" data-log data-preset="admin">
+      <div class="card-head">
+        <div><h2>Привилегированные учётные записи</h2><p class="sub">Особые привилегии, политика аудита, очистка журнала</p></div>
+        <span class="count" data-log-count></span>
+      </div>
+      <div class="log" data-log-body></div>
+      <div class="log-foot"><span data-log-shown></span><button class="btn small" data-log-more>Показать ещё</button></div>
+    </section>
+  </div>
+
+  <!-- РАССЛЕДОВАНИЕ -->
+  <div class="tab" data-tab="investigate" hidden>
+    <section class="card">
+      <h2>Расследование по пользователю</h2>
+      <p class="sub">Например, сотрудник жалуется на постоянные блокировки учётной записи</p>
+      <form class="inv-form" id="inv-form">
+        <input id="inv-user" type="search" placeholder="Логин пользователя, например smirnova.e" autocomplete="off" list="inv-users">
+        <datalist id="inv-users"></datalist>
+        <button class="btn accent">Найти</button>
+      </form>
+    </section>
+    <div id="inv-result"></div>
+  </div>
+
+  <!-- ИНФРАСТРУКТУРА -->
+  <div class="tab" data-tab="infra" hidden>
+    <div class="dc-grid" id="infra"></div>
+  </div>
+</main>
+
+<div class="drawer" id="drawer" hidden>
+  <div class="drawer-backdrop" data-close></div>
+  <aside class="drawer-panel card">
+    <button class="drawer-close" data-close aria-label="Закрыть">✕</button>
+    <div id="drawer-body"></div>
+  </aside>
+</div>
+
+<template id="about-tpl">
+  <h2>О программе</h2>
+  <div class="about-name">{{ app_name }}</div>
+  <p class="sub">Мониторинг и аудит событий безопасности Active Directory: входы, блокировки,
+    изменения в домене, действия администраторов и состояние контроллеров домена.</p>
+  <div class="kv">
+    <div>Версия</div><div>{{ version }}</div>
+    <div>Разработчик</div><div>{{ developer }}</div>
+    <div>Режим работы</div><div>{{ 'Демо (синтетические события)' if demo else 'Сбор с контроллеров домена' }}</div>
+  </div>
+  <p class="muted about-copy">© {{ year }} {{ developer }}</p>
+</template>
+
+<script>window.DEMO = {{ 'true' if demo else 'false' }};</script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

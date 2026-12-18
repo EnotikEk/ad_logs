@@ -111,7 +111,7 @@ def api_export():
                      mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
-def main():
+def initialize():
     db.init()
     if config.DEMO_MODE:
         print(f"Демо-режим: загружено {demo.load()} синтетических событий")
@@ -122,6 +122,9 @@ def main():
             print(f"Удалено собственных входов сборщика из базы: {removed}")
         collector.start()
 
+
+def main():
+    initialize()
     host, port = config.HOST, config.PORT
     print(f"Дашборд: http://localhost:{port}")
     try:
